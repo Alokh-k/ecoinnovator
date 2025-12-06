@@ -247,14 +247,19 @@ def analyze_area():
         # Fallback to sample point centers if no bounding boxes available
         panel_locations = all_panel_locations if all_panel_locations else []
         
-        # If panels detected but no GPS locations (old AI response format), fall back to sample points
-        if panel_count > 0 and not panel_locations:
-            print(f"No bounding box data available, using sample point centers as fallback")
-            for i, (sample_lat, sample_lng) in enumerate(sample_points[:min(panel_count, len(sample_points))]):
+        # If no GPS locations from bounding boxes, fall back to sample points
+        # This ensures users always see markers showing where analysis was performed
+        if not panel_locations and len(sample_points) > 0:
+            print(f"No bounding box data available, using {len(sample_points)} sample point centers as markers")
+            # Use the detected panel count or default to showing one marker per sample
+            num_markers = max(panel_count, len(sample_points)) if panel_count > 0 else len(sample_points)
+            
+            for i in range(min(num_markers, len(sample_points))):
+                sample_lat, sample_lng = sample_points[i]
                 panel_locations.append({
                     'lat': sample_lat,
                     'lng': sample_lng,
-                    'power': panels[i].get('power', 'N/A') if i < len(panels) else 'N/A'
+                    'power': panels[i].get('power', 'N/A') if i < len(panels) else 'Estimated'
                 })
         
         print(f"Final panel locations: {len(panel_locations)} markers at GPS coordinates")
@@ -508,6 +513,14 @@ Note:
                 if response.status_code == 200:
                     result_data = response.json()
                     result_text = result_data['candidates'][0]['content']['parts'][0]['text']
+        
+                    # DEBUG: Print AI response to see actual format
+                    print(f"\n{'='*60}")
+                    print(f"AI RESPONSE (first 500 chars):")
+                    print(f"{'='*60}")
+                    print(result_text[:500])
+                    print(f"{'='*60}\n")
+        
                     print(f"Successfully used model: {model_name} (API {api_version})")
                     break
                 else:
