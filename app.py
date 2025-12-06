@@ -595,35 +595,49 @@ def extract_panel_info(analysis_result):
     panels = []
     raw_response = analysis_result.get('raw_response', '')
     
-    # Look for BBOX patterns with normalized coordinates
-    # Pattern: BBOX N: x_min=0.XX, y_min=0.XX, x_max=0.XX, y_max=0.XX, power=XkW, size=..., description=...
-    bbox_pattern = r'BBOX\s+\d+:\s*x_min=([\d.]+),\s*y_min=([\d.]+),\s*x_max=([\d.]+),\s*y_max=([\d.]+),\s*power=([\d.]+)kW?,\s*size=([^,]+),\s*description=([^\n]+)'
-    matches = re.finditer(bbox_pattern, raw_response, re.IGNORECASE)
-    
-    for match in matches:
-        x_min, y_min, x_max, y_max, power, size, description = match.groups()
-        panels.append({
-            'x_min': float(x_min),
-            'y_min': float(y_min),
-            'x_max': float(x_max),
-            'y_max': float(y_max),
-            'power': f'{power}kW',
-            'size': size.strip(),
-            'location': description.strip()
-        })
+    try:
+        # Look for BBOX patterns with normalized coordinates
+        # Pattern: BBOX N: x_min=0.XX, y_min=0.XX, x_max=0.XX, y_max=0.XX, power=XkW, size=..., description=...
+        bbox_pattern = r'BBOX\s+\d+:\s*x_min=([\d.]+),\s*y_min=([\d.]+),\s*x_max=([\d.]+),\s*y_max=([\d.]+),\s*power=([\d.]+)kW?,\s*size=([^,]+),\s*description=([^\n]+)'
+        matches = re.finditer(bbox_pattern, raw_response, re.IGNORECASE)
+        
+        for match in matches:
+            try:
+                x_min, y_min, x_max, y_max, power, size, description = match.groups()
+                panels.append({
+                    'x_min': float(x_min),
+                    'y_min': float(y_min),
+                    'x_max': float(x_max),
+                    'y_max': float(y_max),
+                    'power': f'{power}kW',
+                    'size': size.strip(),
+                    'location': description.strip()
+                })
+            except (ValueError, IndexError) as e:
+                print(f"Error parsing bbox match: {e}")
+                continue
+    except Exception as e:
+        print(f"Error in bbox pattern matching: {e}")
     
     # Fallback: Look for old INSTALLATION pattern if no BBOX found
     if not panels:
-        installation_pattern = r'INSTALLATION\s+\d+:\s*([0-9.]+kW?)\s*-\s*([^-]+)\s*-\s*([^\n]+)'
-        matches = re.finditer(installation_pattern, raw_response, re.IGNORECASE)
-        
-        for match in matches:
-            power, size, location = match.groups()
-            panels.append({
-                'power': power.strip(),
-                'size': size.strip(),
-                'location': location.strip()
-            })
+        try:
+            installation_pattern = r'INSTALLATION\s+\d+:\s*([0-9.]+kW?)\s*-\s*([^-]+)\s*-\s*([^\n]+)'
+            matches = re.finditer(installation_pattern, raw_response, re.IGNORECASE)
+            
+            for match in matches:
+                try:
+                    power, size, location = match.groups()
+                    panels.append({
+                        'power': power.strip(),
+                        'size': size.strip(),
+                        'location': location.strip()
+                    })
+                except (ValueError, IndexError) as e:
+                    print(f"Error parsing installation match: {e}")
+                    continue
+        except Exception as e:
+            print(f"Error in installation pattern matching: {e}")
     
     # If no structured data found but panels detected, create a single entry
     if not panels and analysis_result.get('detected', False):
