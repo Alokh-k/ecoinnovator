@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar Panel Detection System - FREE</title>
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet Draw CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.2em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1em;
+        }
+
+        .free-badge {
+            display: inline-block;
+            background: rgba(255,255,255,0.2);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            margin-top: 10px;
+        }
+
+        .content {
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 200px);
+            min-height: 600px;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            min-height: 500px;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .controls {
+            padding: 20px;
+            background: #f8f9fa;
+            border-top: 2px solid #e0e0e0;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .info-panel {
+            padding: 20px;
+            background: white;
+            border-top: 2px solid #e0e0e0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .info-panel.hidden {
+            display: none;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            z-index: 1000;
+            display: none;
+            text-align: center;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 20px;
+            display: none;
+        }
+
+        .error.active {
+            display: block;
+        }
+
+        .selection-info {
+            background: #e3f2fd;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #1976d2;
+        }
+
+        .instructions {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 10px 20px;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .leaflet-draw-toolbar {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌞 Solar Panel Detection System</h1>
+            <p>100% Free - No API Keys Required!</p>
+            <div class="free-badge">✨ Powered by Leaflet.js & Google Gemini (Free Tier)</div>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="instructions">
+            <strong>How to use:</strong> Click the rectangle tool in the top-left corner, then click and drag on the map to create a selection box. Move it around to analyze different areas. Click "Analyze Selected Area" to detect solar panels.
+        </div>
+
+        <div class="content">
+            <div class="map-container">
+                <div id="map"></div>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>Analyzing area for solar panels...</p>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button onclick="analyzeSelectedArea()" id="analyzeBtn" disabled>Analyze Selected Area</button>
+                <button onclick="clearSelection()" id="clearBtn" disabled>Clear Selection</button>
+                <div class="selection-info" id="selectionInfo" style="display: none;">
+                    Selection active - Click rectangle tool to draw, drag to move, resize corners to adjust
+                </div>
+            </div>
+
+            <div class="info-panel hidden" id="resultsPanel">
+                <h3 style="margin-bottom: 15px; color: #667eea;">Analysis Results</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="panelCount">0</div>
+                        <div class="stat-label">Solar Panels Detected</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="totalPower">0 kW</div>
+                        <div class="stat-label">Total Estimated Power</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="confidence">-</div>
+                        <div class="stat-label">Confidence Level</div>
+                    </div>
+                </div>
+                <div id="details"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet Draw JS -->
+    <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+
+    <script>
+        let map;
+        let drawnItems = new L.FeatureGroup();
+        let selectedRectangle = null;
+
+        // Initialize map with Leaflet
+        function initMap() {
+            // Create map centered on California
+            map = L.map('map').setView([37.7749, -122.4194], 12);
+
+            // Add Esri World Imagery (free satellite imagery)
+            const esriSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+                maxZoom: 19
+            });
+
+            // Add OpenStreetMap as alternative (can switch between them)
+            const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19
+            });
+
+            // Add satellite layer by default
+            esriSatellite.addTo(map);
+
+            // Add layer control to switch between satellite and street map
+            const baseMaps = {
+                "Satellite": esriSatellite,
+                "Street Map": osm
+            };
+            L.control.layers(baseMaps).addTo(map);
+
+            // Initialize the draw control
+            const drawControl = new L.Control.Draw({
+                draw: {
+                    rectangle: {
+                        shapeOptions: {
+                            color: '#667eea',
+                            fillColor: '#667eea',
+                            fillOpacity: 0.2
+                        }
+                    },
+                    polygon: false,
+                    circle: false,
+                    marker: false,
+                    circlemarker: false,
+                    polyline: false
+                },
+                edit: {
+                    featureGroup: drawnItems
+                }
+            });
+
+            map.addControl(drawControl);
+
+            // Handle rectangle drawing
+            map.on(L.Draw.Event.CREATED, function(e) {
+                const type = e.layerType;
+                const layer = e.layer;
+
+                // Remove previous rectangle
+                if (selectedRectangle) {
+                    map.removeLayer(selectedRectangle);
+                    drawnItems.clearLayers();
+                }
+
+                selectedRectangle = layer;
+                drawnItems.addLayer(layer);
+                
+                updateSelectionInfo(layer.getBounds());
+                document.getElementById('analyzeBtn').disabled = false;
+                document.getElementById('clearBtn').disabled = false;
+                document.getElementById('selectionInfo').style.display = 'block';
+            });
+
+            // Handle rectangle editing
+            map.on('draw:edited', function(e) {
+                const layers = e.layers;
+                layers.eachLayer(function(layer) {
+                    if (layer instanceof L.Rectangle) {
+                        selectedRectangle = layer;
+                        updateSelectionInfo(layer.getBounds());
+                    }
+                });
+            });
+
+            // Handle rectangle deletion
+            map.on('draw:deleted', function(e) {
+                selectedRectangle = null;
+                document.getElementById('analyzeBtn').disabled = true;
+                document.getElementById('clearBtn').disabled = true;
+                document.getElementById('selectionInfo').style.display = 'none';
+                document.getElementById('resultsPanel').classList.add('hidden');
+            });
+        }
+
+        function updateSelectionInfo(bounds) {
+            if (bounds) {
+                const ne = bounds.getNorthEast();
+                const sw = bounds.getSouthWest();
+                const area = calculateArea(ne, sw);
+                document.getElementById('selectionInfo').textContent = 
+                    `Selected area: ${area.toFixed(2)} km² | Drag to move, resize corners to adjust`;
+            }
+        }
+
+        function calculateArea(ne, sw) {
+            // Rough calculation of area in km²
+            const latDiff = ne.lat - sw.lat;
+            const lngDiff = ne.lng - sw.lng;
+            const latKm = latDiff * 111; // 1 degree latitude ≈ 111 km
+            const lngKm = lngDiff * 111 * Math.cos((ne.lat + sw.lat) / 2 * Math.PI / 180);
+            return Math.abs(latKm * lngKm);
+        }
+
+        function clearSelection() {
+            if (selectedRectangle) {
+                map.removeLayer(selectedRectangle);
+                drawnItems.clearLayers();
+                selectedRectangle = null;
+            }
+            document.getElementById('analyzeBtn').disabled = true;
+            document.getElementById('clearBtn').disabled = true;
+            document.getElementById('selectionInfo').style.display = 'none';
+            document.getElementById('resultsPanel').classList.add('hidden');
+            
+            // Clear markers
+            map.eachLayer(function(layer) {
+                if (layer instanceof L.Marker) {
+                    map.removeLayer(layer);
+                }
+            });
+        }
+
+        async function analyzeSelectedArea() {
+            if (!selectedRectangle) {
+                showError('Please select an area first using the rectangle tool');
+                return;
+            }
+
+            const bounds = selectedRectangle.getBounds();
+            const ne = bounds.getNorthEast();
+            const sw = bounds.getSouthWest();
+            const center = bounds.getCenter();
+
+            // Reset UI
+            document.getElementById('error').classList.remove('active');
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('analyzeBtn').disabled = true;
+
+            try {
+                const response = await fetch('/api/analyze-area', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        north: ne.lat,
+                        south: sw.lat,
+                        east: ne.lng,
+                        west: sw.lng,
+                        center_lat: center.lat,
+                        center_lng: center.lng
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Analysis failed');
+                }
+
+                displayResults(data);
+            } catch (error) {
+                showError(error.message);
+            } finally {
+                document.getElementById('loading').classList.remove('active');
+                document.getElementById('analyzeBtn').disabled = false;
+            }
+        }
+
+        function displayResults(data) {
+            // Update stats
+            const isApiKeyMissing = data.explanation && data.explanation.includes('API key not configured');
+            
+            document.getElementById('panelCount').textContent = data.panel_count || 0;
+            document.getElementById('totalPower').textContent = data.total_power || '0 kW';
+            document.getElementById('confidence').textContent = isApiKeyMissing ? 'N/A (API Key Required)' : (data.confidence || '-');
+            
+            // Highlight if API key is missing
+            if (isApiKeyMissing) {
+                document.getElementById('panelCount').style.color = '#d32f2f';
+                document.getElementById('totalPower').style.color = '#d32f2f';
+            } else {
+                document.getElementById('panelCount').style.color = '#667eea';
+                document.getElementById('totalPower').style.color = '#667eea';
+            }
+
+            // Show details
+            let detailsHtml = '<div style="margin-top: 15px;"><strong>Details:</strong><ul style="margin-top: 10px; padding-left: 20px;">';
+            
+            if (data.panels && data.panels.length > 0) {
+                data.panels.forEach((panel, index) => {
+                    detailsHtml += `<li>Panel ${index + 1}: ${panel.power || 'N/A'} - ${panel.location || 'Location not specified'}</li>`;
+                });
+            } else {
+                if (data.explanation && data.explanation.includes('API key not configured')) {
+                    detailsHtml += '<li style="color: #d32f2f;"><strong>⚠️ AI Analysis Not Available:</strong> ' + data.explanation + '</li>';
+                    detailsHtml += '<li style="margin-top: 10px;">Get your FREE Google Gemini API key from: <a href="https://aistudio.google.com/app/apikey" target="_blank">https://aistudio.google.com/app/apikey</a></li>';
+                    detailsHtml += '<li>Add it to your .env file: <code>GEMINI_API_KEY=your-key-here</code></li>';
+                } else {
+                    detailsHtml += '<li>No solar panels detected in this area.</li>';
+                }
+            }
+            
+            detailsHtml += '</ul></div>';
+            
+            if (data.explanation) {
+                detailsHtml += `<div style="margin-top: 15px; padding: 10px; background: #f0f0f0; border-radius: 5px;"><strong>AI Analysis:</strong><p style="margin-top: 5px;">${data.explanation}</p></div>`;
+            }
+
+            document.getElementById('details').innerHTML = detailsHtml;
+
+            // Mark detected panels on map
+            if (data.panel_locations && data.panel_locations.length > 0) {
+                // Clear previous markers first
+                map.eachLayer(function(layer) {
+                    if (layer instanceof L.Marker) {
+                        map.removeLayer(layer);
+                    }
+                });
+                
+                // Add all markers
+                data.panel_locations.forEach((location, index) => {
+                    const marker = L.marker([location.lat, location.lng], {
+                        icon: L.divIcon({
+                            className: 'panel-marker',
+                            html: `<div style="background: #00ff00; width: ${data.panel_count > 50 ? '10px' : '15px'}; height: ${data.panel_count > 50 ? '10px' : '15px'}; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 5px rgba(0,255,0,0.8);"></div>`,
+                            iconSize: data.panel_count > 50 ? [10, 10] : [15, 15]
+                        })
+                    }).addTo(map);
+                    
+                    marker.bindPopup(`Solar Panel ${index + 1}<br>Power: ${location.power || 'Unknown'}`);
+                });
+                
+                console.log(`Added ${data.panel_locations.length} markers to map`);
+            }
+
+            document.getElementById('resultsPanel').classList.remove('hidden');
+        }
+
+        function showError(message) {
+            const errorEl = document.getElementById('error');
+            errorEl.textContent = message;
+            errorEl.classList.add('active');
+        }
+
+        // Initialize map when page loads
+        window.onload = function() {
+            initMap();
+        };
+    </script>
+</body>
+</html>
