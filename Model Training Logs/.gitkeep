@@ -1,0 +1,16 @@
+# Model Training Logs
+
+This directory would contain training logs if using a custom trained model.
+
+**For API-based approach (current):**
+Since this system uses Google Gemini API, traditional training logs don't apply.
+
+**For custom model training (future):**
+This directory should contain:
+- Training loss curves (CSV or MLflow export)
+- Validation metrics (F1 score, RMSE, precision, recall)
+- Per-epoch statistics
+- Hyperparameter configurations
+- Model checkpoints metadata
+
+**Note:** See model_card.md for retraining guidance to transition from API-based to custom trained model.

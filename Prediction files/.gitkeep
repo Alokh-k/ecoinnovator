@@ -1,0 +1,16 @@
+# Prediction Files
+
+This directory contains individual JSON prediction files for each processed sample.
+
+**Format:** `sample_{id}.json`
+
+Each file contains:
+- sample_id
+- Coordinates (lat, lon)
+- Detection result (has_solar)
+- Confidence score
+- PV area estimate
+- Buffer radius used
+- QC status
+- Bounding box data
+- Image metadata

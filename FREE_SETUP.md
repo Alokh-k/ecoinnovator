@@ -15,17 +15,7 @@ This app now uses **100% free services** - no paid APIs required!
 
 ### Step 1: Install Dependencies
 
-First, create and activate a virtual environment:
-
 ```bash
-# Create virtual environment
-python3 -m venv .venv
-
-# Activate it
-source .venv/bin/activate  # macOS/Linux
-# OR on Windows: .venv\Scripts\activate
-
-# Install dependencies
 pip install -r requirements.txt
 ```
 
@@ -47,8 +37,6 @@ GEMINI_API_KEY=your-key-here
 **That's it!** No credit card, no payment required.
 
 ### Step 3: Run
-
-Make sure your virtual environment is activated, then:
 
 ```bash
 python app.py

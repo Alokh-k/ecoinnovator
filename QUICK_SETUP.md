@@ -24,29 +24,15 @@ GEMINI_API_KEY=AIza...your-actual-key-here
 GEMINI_API_KEY=AIzaSyD1234567890abcdefghijklmnopqrstuvwxyz
 ```
 
-### Step 3: Set Up Virtual Environment (if not already done)
-
-```bash
-# Create virtual environment (if needed)
-python3 -m venv .venv
-
-# Activate it
-source .venv/bin/activate  # macOS/Linux
-# OR on Windows: .venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-### Step 4: Restart Server
+### Step 3: Restart Server
 
 ```bash
 # Stop the server (Ctrl+C in terminal)
-# Make sure venv is activated, then restart:
+# Then restart:
 python app.py
 ```
 
-### Step 5: Try Again!
+### Step 4: Try Again!
 
 Now when you analyze an area, you'll get real AI-powered solar panel detection!
 

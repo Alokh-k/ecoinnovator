@@ -30,10 +30,6 @@ os.makedirs(RESULTS_DIR, exist_ok=True)
 def index():
     return send_from_directory('.', 'index.html')
 
-@app.route('/favicon.png')
-def favicon():
-    return send_from_directory('.', 'favicon.png')
-
 @app.route('/api/config')
 def get_config():
     """Return frontend configuration"""
@@ -41,43 +37,6 @@ def get_config():
         'status': 'free_mode',
         'message': 'Using free APIs - no keys needed!'
     })
-
-def pixel_to_gps(tile_x, tile_y, zoom, normalized_x, normalized_y):
-    """Convert normalized tile coordinates to GPS lat/lng
-    
-    Args:
-        tile_x: X tile coordinate
-        tile_y: Y tile coordinate  
-        zoom: Zoom level
-        normalized_x: Normalized X position within tile (0.0-1.0, left to right)
-        normalized_y: Normalized Y position within tile (0.0-1.0, top to bottom)
-    
-    Returns:
-        (latitude, longitude) tuple
-    """
-    # Convert tile coordinates to lat/lng bounds using Web Mercator projection
-    n = 2.0 ** zoom
-    
-    # Longitude is straightforward
-    lon_min = (tile_x / n) * 360.0 - 180.0
-    lon_max = ((tile_x + 1) / n) * 360.0 - 180.0
-    
-    # Latitude requires inverse Mercator projection
-    def tile_to_lat(y, z):
-        n = 2.0 ** z
-        lat_rad = math.atan(math.sinh(math.pi * (1 - 2 * y / n)))
-        return math.degrees(lat_rad)
-    
-    lat_min = tile_to_lat(tile_y + 1, zoom)  # Bottom of tile
-    lat_max = tile_to_lat(tile_y, zoom)      # Top of tile
-    
-    # Interpolate to get actual position
-    # Note: y=0.0 is TOP, y=1.0 is BOTTOM, so we interpolate from max to min
-    latitude = lat_max - (normalized_y * (lat_max - lat_min))
-    longitude = lon_min + (normalized_x * (lon_max - lon_min))
-    
-    return latitude, longitude
-
 
 @app.route('/api/analyze-area', methods=['POST'])
 def analyze_area():
@@ -146,20 +105,8 @@ def analyze_area():
         
         # Analyze each sample point
         analysis_result = None
-        all_panel_locations = []  # Store actual GPS locations from bounding boxes
-        
         for idx, (sample_lat, sample_lng) in enumerate(sample_points[:num_samples]):
             print(f"Analyzing sample point {idx+1}/{len(sample_points[:num_samples])}: {sample_lat}, {sample_lng}")
-            
-            # Calculate tile coordinates for this sample point
-            def deg2num(lat_deg, lon_deg, zoom):
-                lat_rad = math.radians(lat_deg)
-                n = 2.0 ** zoom
-                xtile = int((lon_deg + 180.0) / 360.0 * n)
-                ytile = int((1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n)
-                return (xtile, ytile)
-            
-            tile_x, tile_y = deg2num(sample_lat, sample_lng, zoom)
             
             # Fetch satellite image for this sample point
             image_url, image_data = fetch_satellite_image_by_coords(sample_lat, sample_lng, zoom)
@@ -175,25 +122,6 @@ def analyze_area():
             sample_panels = extract_panel_info(sample_result)
             sample_count = sample_result.get('panel_count', len(sample_panels))
             total_panel_count += sample_count
-            
-            # Convert bounding boxes to GPS coordinates
-            for panel in sample_panels:
-                # Check if panel has bounding box data
-                if 'x_min' in panel and 'y_min' in panel:
-                    # Calculate center of bounding box
-                    center_x = (panel['x_min'] + panel['x_max']) / 2.0
-                    center_y = (panel['y_min'] + panel['y_max']) / 2.0
-                    
-                    # Convert to GPS
-                    lat, lng = pixel_to_gps(tile_x, tile_y, zoom, center_x, center_y)
-                    
-                    all_panel_locations.append({
-                        'lat': lat,
-                        'lng': lng,
-                        'power': panel.get('power', 'N/A')
-                    })
-                    
-                    print(f"  Converted bbox center ({center_x:.3f}, {center_y:.3f}) to GPS ({lat:.6f}, {lng:.6f})")
             
             if sample_panels:
                 all_panels.extend(sample_panels)
@@ -243,26 +171,39 @@ def analyze_area():
             except ValueError:
                 pass
 
-        # Use actual panel locations from bounding boxes
-        # Fallback to sample point centers if no bounding boxes available
-        panel_locations = all_panel_locations if all_panel_locations else []
-        
-        # If no GPS locations from bounding boxes, fall back to sample points
-        # This ensures users always see markers showing where analysis was performed
-        if not panel_locations and len(sample_points) > 0:
-            print(f"No bounding box data available, using {len(sample_points)} sample point centers as markers")
-            # Use the detected panel count or default to showing one marker per sample
-            num_markers = max(panel_count, len(sample_points)) if panel_count > 0 else len(sample_points)
+        # Generate panel locations (distribute across the selected area)
+        panel_locations = []
+        if panel_count > 0:
+            # Create a grid that can handle many markers
+            # Calculate grid dimensions based on panel count
+            grid_size = int(math.ceil(math.sqrt(panel_count)))
             
-            for i in range(min(num_markers, len(sample_points))):
-                sample_lat, sample_lng = sample_points[i]
+            # Distribute markers evenly across the entire area
+            for i in range(panel_count):
+                # Calculate position in grid
+                row = i // grid_size
+                col = i % grid_size
+                
+                # Distribute evenly across the area (avoid edges)
+                lat_offset = (north - south) * (0.1 + 0.8 * row / max(1, grid_size - 1)) if grid_size > 1 else 0.5
+                lng_offset = (east - west) * (0.1 + 0.8 * col / max(1, grid_size - 1)) if grid_size > 1 else 0.5
+                
+                # Get power from panel if available, otherwise estimate
+                if i < len(panels):
+                    power = panels[i].get('power', 'N/A')
+                else:
+                    # Estimate power based on average if we have panel data
+                    if panels:
+                        avg_power = sum([float(p.get('power', '0kW').replace('kW', '').strip()) for p in panels if p.get('power', '0kW').replace('kW', '').strip().replace('.', '').isdigit()]) / len(panels)
+                        power = f"{avg_power:.1f}kW" if avg_power > 0 else 'N/A'
+                    else:
+                        power = 'N/A'
+                
                 panel_locations.append({
-                    'lat': sample_lat,
-                    'lng': sample_lng,
-                    'power': panels[i].get('power', 'N/A') if i < len(panels) else 'Estimated'
+                    'lat': south + lat_offset,
+                    'lng': west + lng_offset,
+                    'power': power
                 })
-        
-        print(f"Final panel locations: {len(panel_locations)} markers at GPS coordinates")
 
         result_data = {
             'panel_count': panel_count,
@@ -443,36 +384,21 @@ def analyze_with_ai(image_url, image_data):
             image_data = img_response.content
             image_base64 = base64.b64encode(image_data).decode('utf-8')
         
-        # Create the prompt for bounding box detection
-        prompt = """Analyze this satellite image and detect solar panel installations.
+        # Create the prompt
+        prompt = """Analyze this satellite image and determine:
+1. How many individual solar panel installations are visible? Count each distinct installation (e.g., "3 installations" or "0 installations").
+2. For each installation, estimate the power capacity in kW (e.g., "2kW", "5kW", "10kW").
+3. Estimate the system size for each (e.g., "Small residential", "Medium commercial", "Large commercial").
+4. Provide your confidence level (High/Medium/Low).
+5. Explain where each installation is located (e.g., "on the roof", "ground-mounted", "south-facing roof").
 
-IMPORTANT: The image is a 256x256 pixel satellite tile. For each solar panel installation you find, provide:
-1. Bounding box coordinates in NORMALIZED format (0.0 to 1.0 range)
-2. Power estimate in kW
-3. Size category
-4. Confidence level
-
-Use this EXACT format for your response:
-
+Format your response as:
 COUNT: [number of installations]
-BBOX 1: x_min=[0.0-1.0], y_min=[0.0-1.0], x_max=[0.0-1.0], y_max=[0.0-1.0], power=[X]kW, size=[Small/Medium/Large], description=[brief location]
-BBOX 2: x_min=[0.0-1.0], y_min=[0.0-1.0], x_max=[0.0-1.0], y_max=[0.0-1.0], power=[X]kW, size=[Small/Medium/Large], description=[brief location]
-(repeat for each installation)
+INSTALLATION 1: [power]kW - [size] - [location description]
+INSTALLATION 2: [power]kW - [size] - [location description]
+(continue for each installation)
 CONFIDENCE: [High/Medium/Low]
-EXPLANATION: [brief explanation of what you see]
-
-Example output:
-COUNT: 2
-BBOX 1: x_min=0.25, y_min=0.30, x_max=0.35, y_max=0.40, power=5kW, size=Medium residential, description=rooftop installation
-BBOX 2: x_min=0.60, y_min=0.55, x_max=0.70, y_max=0.65, power=3kW, size=Small residential, description=south-facing roof
-CONFIDENCE: High
-EXPLANATION: Two solar panel arrays clearly visible on residential rooftops
-
-Note: 
-- x=0.0 is LEFT edge, x=1.0 is RIGHT edge
-- y=0.0 is TOP edge, y=1.0 is BOTTOM edge
-- Provide bounding box for EACH distinct solar panel installation you see
-- If you see no solar panels, respond with COUNT: 0"""
+EXPLANATION: [detailed explanation]"""
 
         # Use Google Gemini API (FREE tier)
         # Use correct model names that are actually available
@@ -513,14 +439,6 @@ Note:
                 if response.status_code == 200:
                     result_data = response.json()
                     result_text = result_data['candidates'][0]['content']['parts'][0]['text']
-        
-                    # DEBUG: Print AI response to see actual format
-                    print(f"\n{'='*60}")
-                    print(f"AI RESPONSE (first 500 chars):")
-                    print(f"{'='*60}")
-                    print(result_text[:500])
-                    print(f"{'='*60}\n")
-        
                     print(f"Successfully used model: {model_name} (API {api_version})")
                     break
                 else:
@@ -588,56 +506,26 @@ Note:
             'estimated_power': 'N/A',
             'system_size': 'N/A',
             'confidence': 'N/A',
+            'explanation': f'Error during AI analysis: {str(e)}',
+            'raw_response': ''
         }
 
 def extract_panel_info(analysis_result):
-    """Extract individual panel information with bounding boxes from AI response"""
+    """Extract individual panel information from AI response"""
     panels = []
     raw_response = analysis_result.get('raw_response', '')
     
-    try:
-        # Look for BBOX patterns with normalized coordinates
-        # Pattern: BBOX N: x_min=0.XX, y_min=0.XX, x_max=0.XX, y_max=0.XX, power=XkW, size=..., description=...
-        bbox_pattern = r'BBOX\s+\d+:\s*x_min=([\d.]+),\s*y_min=([\d.]+),\s*x_max=([\d.]+),\s*y_max=([\d.]+),\s*power=([\d.]+)kW?,\s*size=([^,]+),\s*description=([^\n]+)'
-        matches = re.finditer(bbox_pattern, raw_response, re.IGNORECASE)
-        
-        for match in matches:
-            try:
-                x_min, y_min, x_max, y_max, power, size, description = match.groups()
-                panels.append({
-                    'x_min': float(x_min),
-                    'y_min': float(y_min),
-                    'x_max': float(x_max),
-                    'y_max': float(y_max),
-                    'power': f'{power}kW',
-                    'size': size.strip(),
-                    'location': description.strip()
-                })
-            except (ValueError, IndexError) as e:
-                print(f"Error parsing bbox match: {e}")
-                continue
-    except Exception as e:
-        print(f"Error in bbox pattern matching: {e}")
+    # Look for installation patterns
+    installation_pattern = r'INSTALLATION\s+\d+:\s*([0-9.]+kW?)\s*-\s*([^-]+)\s*-\s*([^\n]+)'
+    matches = re.finditer(installation_pattern, raw_response, re.IGNORECASE)
     
-    # Fallback: Look for old INSTALLATION pattern if no BBOX found
-    if not panels:
-        try:
-            installation_pattern = r'INSTALLATION\s+\d+:\s*([0-9.]+kW?)\s*-\s*([^-]+)\s*-\s*([^\n]+)'
-            matches = re.finditer(installation_pattern, raw_response, re.IGNORECASE)
-            
-            for match in matches:
-                try:
-                    power, size, location = match.groups()
-                    panels.append({
-                        'power': power.strip(),
-                        'size': size.strip(),
-                        'location': location.strip()
-                    })
-                except (ValueError, IndexError) as e:
-                    print(f"Error parsing installation match: {e}")
-                    continue
-        except Exception as e:
-            print(f"Error in installation pattern matching: {e}")
+    for match in matches:
+        power, size, location = match.groups()
+        panels.append({
+            'power': power.strip(),
+            'size': size.strip(),
+            'location': location.strip()
+        })
     
     # If no structured data found but panels detected, create a single entry
     if not panels and analysis_result.get('detected', False):

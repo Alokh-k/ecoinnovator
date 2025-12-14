@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  solar-detection:
+    build: .
+    image: ecoinnovator/solar-panel-detection:latest
+    container_name: solar-panel-detection
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      # Mount input directory (place your Excel files here)
+      - ./input:/app/input:ro
+      # Mount output directory (results will be saved here)
+      - ./output:/app/output
+    # Override default command to run pipeline
+    command: python inference_pipeline.py --input /app/input/sample_input.xlsx --output /app/output
+    restart: "no"
+

@@ -1,0 +1,14 @@
+# Competition Folder Placeholder
+
+This directory will contain audit overlay images generated during inference.
+
+Each overlay image shows:
+- Original satellite imagery
+- Bounding boxes around detected solar panels
+- Sample ID and detection metadata
+- Confidence scores and QC status
+
+**Example files:**
+- `sample_1_overlay.png`
+- `sample_2_overlay.png`
+- etc.

@@ -9,13 +9,20 @@ venv/
 ENV/
 .venv
 
-# Results
+# Results and outputs
 results/
 *.json
+*.log
+inference.log
 
 # Environment variables
 .env
 .env.local
+.env.*
+
+# Docker volumes (if any)
+input/
+output/
 
 # IDE
 .vscode/

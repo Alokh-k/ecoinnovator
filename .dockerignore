@@ -1,0 +1,68 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# Results and outputs
+results/
+Artefacts/
+Prediction files/
+*.log
+*.json
+*.png
+*.jpg
+*.jpeg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Git
+.git/
+.gitignore
+
+# Documentation (keep only essential)
+*.md
+!README.md
+!DOCKER.md
+
+# Test files
+test_*.py
+*_test.py
+
+# Environment files (should be passed as env vars)
+.env
+.env.local
+.env.*.local
+
+# Sample data (users will mount their own)
+sample_input.xlsx
+sample_input.csv
+
+# Old results
+results/
+inference.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose.yml
+
+# Other
+*.sh
+setup_env.sh
+run_example.sh
+
