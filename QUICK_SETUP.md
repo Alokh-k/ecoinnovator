@@ -21,7 +21,7 @@ GEMINI_API_KEY=AIza...your-actual-key-here
 
 **Example:**
 ```bash
-GEMINI_API_KEY=AIzaSyD1234567890abcdefghijklmnopqrstuvwxyz
+GEMINI_API_KEY=AIza...your-actual-key-here
 ```
 
 ### Step 3: Restart Server

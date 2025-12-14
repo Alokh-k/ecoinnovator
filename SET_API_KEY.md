@@ -23,7 +23,7 @@ GEMINI_API_KEY=your-gemini-api-key-here
 
 **Should be (CORRECT):**
 ```bash
-GEMINI_API_KEY=AIzaSyD1234567890abcdefghijklmnopqrstuvwxyz
+GEMINI_API_KEY=AIza...your-actual-key-here
 ```
 
 **Important:**
@@ -61,7 +61,7 @@ After restarting, try analyzing an area again. You should see:
 
 ```bash
 # This is what your .env file should look like:
-GEMINI_API_KEY=AIzaSyD1234567890abcdefghijklmnopqrstuvwxyz
+GEMINI_API_KEY=AIza...your-actual-key-here
 ```
 
 That's it! Once you have a valid key, the AI analysis will work perfectly! 🚀

@@ -15,10 +15,13 @@ results/
 *.log
 inference.log
 
-# Environment variables
+# Environment variables (NEVER commit these!)
 .env
 .env.local
 .env.*
+*.env
+!*.env.example
+!*.env.template
 
 # Docker volumes (if any)
 input/

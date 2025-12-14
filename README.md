@@ -2,6 +2,10 @@
 
 A complete pipeline for detecting rooftop solar panel installations from satellite imagery. This system automatically processes batch inputs, detects solar panels, quantifies their area, and generates audit-friendly outputs.
 
+## 🔒 Security Note
+
+**IMPORTANT**: Never commit your `.env` file or API keys to git. The `.env` file is already in `.gitignore` and will not be tracked. Always use environment variables for sensitive information.
+
 ## 🚀 Quick Start
 
 ### Option 1: Docker (Recommended)
